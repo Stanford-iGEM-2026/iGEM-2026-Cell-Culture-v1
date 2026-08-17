@@ -1,0 +1,532 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Cell Division Model</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans:wght@400;500;600&display=swap" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.5.0/chart.umd.min.js"></script>
+<style>
+  :root{
+    --bg: #f3f5f0;
+    --panel: #ffffff;
+    --ink: #10201a;
+    --muted: #5c6b62;
+    --line: #dbe1d8;
+    --line-soft: #e9ede6;
+    --hek: #1f9d63;
+    --hek-dim: #bfe4d2;
+    --fib: #3a6ea8;
+    --fib-dim: #c4d6e9;
+    --warn-bg: #fbf3e3;
+    --warn-line: #e6d3a3;
+    --radius: 3px;
+  }
+  *{box-sizing:border-box;}
+  body{
+    margin:0;
+    background:
+      linear-gradient(var(--line-soft) 1px, transparent 1px),
+      linear-gradient(90deg, var(--line-soft) 1px, transparent 1px),
+      var(--bg);
+    background-size: 28px 28px, 28px 28px, auto;
+    color: var(--ink);
+    font-family: 'IBM Plex Sans', sans-serif;
+    -webkit-font-smoothing: antialiased;
+  }
+  .wrap{ max-width: 980px; margin: 0 auto; padding: 40px 24px 80px; }
+ 
+  /* Header */
+  header{ margin-bottom: 32px; }
+  .eyebrow{
+    font-family:'IBM Plex Mono', monospace;
+    font-size: 12px;
+    letter-spacing: 0.16em;
+    text-transform: uppercase;
+    color: var(--muted);
+    display:flex;
+    align-items:center;
+    gap:8px;
+  }
+  .eyebrow::before{
+    content:"";
+    width:7px; height:7px; border-radius:50%;
+    background: var(--hek);
+    display:inline-block;
+  }
+  h1{
+    font-family:'Space Grotesk', sans-serif;
+    font-weight:700;
+    font-size: clamp(28px, 4.2vw, 42px);
+    margin: 6px 0 8px;
+    letter-spacing: -0.01em;
+  }
+  .sub{
+    color: var(--muted);
+    font-size: 15px;
+    max-width: 60ch;
+    line-height:1.5;
+  }
+ 
+  /* Tabs (culture dish labels) */
+  .tabs{
+    display:flex;
+    gap: 10px;
+    margin: 28px 0 20px;
+    border-bottom: 1px solid var(--line);
+    padding-bottom: 0;
+  }
+  .tab{
+    font-family:'IBM Plex Mono', monospace;
+    font-size: 13px;
+    letter-spacing: 0.03em;
+    padding: 10px 18px;
+    border: 1px solid var(--line);
+    border-bottom: none;
+    border-radius: var(--radius) var(--radius) 0 0;
+    background: var(--panel);
+    color: var(--muted);
+    cursor: pointer;
+    position: relative;
+    top: 1px;
+    transition: color .15s ease;
+  }
+  .tab .dot{
+    display:inline-block; width:6px;height:6px;border-radius:50%;
+    margin-right:8px;
+    background: var(--line);
+  }
+  .tab.active{
+    color: var(--ink);
+    border-bottom: 1px solid var(--panel);
+    font-weight: 600;
+  }
+  .tab.active[data-line="hek"] .dot{ background: var(--hek); }
+  .tab.active[data-line="fib"] .dot{ background: var(--fib); }
+ 
+  /* Layout grid */
+  .grid{
+    display:grid;
+    grid-template-columns: 300px 1fr;
+    gap: 20px;
+  }
+  @media (max-width: 760px){ .grid{ grid-template-columns: 1fr; } }
+ 
+  .panel{
+    background: var(--panel);
+    border: 1px solid var(--line);
+    border-radius: var(--radius);
+    padding: 22px;
+  }
+ 
+  label{
+    display:block;
+    font-family:'IBM Plex Mono', monospace;
+    font-size: 11px;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: var(--muted);
+    margin-bottom: 6px;
+  }
+  .field{ margin-bottom: 20px; }
+  input[type="number"]{
+    width:100%;
+    font-family:'IBM Plex Mono', monospace;
+    font-size: 16px;
+    padding: 10px 12px;
+    border: 1px solid var(--line);
+    border-radius: var(--radius);
+    background: #fbfcfa;
+    color: var(--ink);
+  }
+  input[type="number"]:focus{ outline: 2px solid var(--accent, var(--hek)); outline-offset: 1px; }
+  input[type="range"]{
+    width: 100%;
+    margin-top: 8px;
+    accent-color: var(--accent, var(--hek));
+  }
+  .range-labels{
+    display:flex; justify-content:space-between;
+    font-family:'IBM Plex Mono', monospace;
+    font-size: 10px; color: var(--muted); margin-top: 4px;
+  }
+  .meta-row{
+    display:flex; justify-content:space-between;
+    font-size: 13px;
+    padding: 9px 0;
+    border-top: 1px solid var(--line-soft);
+  }
+  .meta-row:first-of-type{ border-top:none; }
+  .meta-row .k{ color: var(--muted); }
+  .meta-row .v{ font-family:'IBM Plex Mono', monospace; font-weight:600; }
+ 
+  .lag-note{
+    margin-top: 18px;
+    background: var(--warn-bg);
+    border: 1px solid var(--warn-line);
+    border-radius: var(--radius);
+    padding: 12px 14px;
+    font-size: 12.5px;
+    line-height: 1.5;
+    color: #6b5730;
+  }
+ 
+  /* Readout dial */
+  .readout{
+    display:flex;
+    align-items:center;
+    gap: 26px;
+    margin-bottom: 22px;
+  }
+  .dial{
+    flex: 0 0 auto;
+    width: 128px; height: 128px;
+    position: relative;
+  }
+  .dial svg{ width:100%; height:100%; transform: rotate(-90deg); }
+  .dial .bg-ring{ fill:none; stroke: var(--line-soft); stroke-width: 6; }
+  .dial .fg-ring{ fill:none; stroke-width: 6; stroke-linecap: round; transition: stroke-dasharray .3s ease; }
+  .dial-center{
+    position:absolute; inset:0;
+    display:flex; align-items:center; justify-content:center;
+    flex-direction:column;
+    font-family:'IBM Plex Mono', monospace;
+  }
+  .dial-center .n{ font-size: 20px; font-weight:600; }
+  .dial-center .u{ font-size: 9px; color: var(--muted); letter-spacing:0.05em; }
+ 
+  .readout-text .big{
+    font-family:'Space Grotesk', sans-serif;
+    font-size: clamp(30px, 5vw, 46px);
+    font-weight: 700;
+    line-height: 1;
+    letter-spacing: -0.01em;
+  }
+  .readout-text .big .unit{ font-size: 0.4em; color: var(--muted); font-weight:500; margin-left:6px; }
+  .readout-text .caption{
+    font-family:'IBM Plex Mono', monospace;
+    font-size: 12px;
+    color: var(--muted);
+    margin-top: 6px;
+  }
+ 
+  canvas{ max-width: 100%; }
+ 
+  .chart-panel{ margin-top: 20px; }
+  .chart-head{
+    display:flex; justify-content:space-between; align-items:baseline;
+    margin-bottom: 14px; flex-wrap: wrap; gap: 8px;
+  }
+  .chart-head h2{
+    font-family:'Space Grotesk', sans-serif;
+    font-size: 17px; margin:0;
+  }
+  .toggle{
+    display:flex; align-items:center; gap:8px;
+    font-family:'IBM Plex Mono', monospace;
+    font-size: 11.5px; color: var(--muted);
+    cursor:pointer; user-select:none;
+  }
+  .toggle input{ accent-color: var(--accent, var(--hek)); }
+ 
+  footer{
+    margin-top: 40px;
+    padding-top: 18px;
+    border-top: 1px solid var(--line);
+    font-family:'IBM Plex Mono', monospace;
+    font-size: 11px;
+    color: var(--muted);
+    line-height: 1.7;
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+ 
+  <header>
+    <div class="eyebrow">Growth prediction model</div>
+    <h1>Cell Division Calculator</h1>
+    <p class="sub">Exponential growth projections for two culture lines, ported from the lab's doubling-time model. Set a seeding density and a duration to get a projected count, or read the curve.</p>
+  </header>
+ 
+  <div class="tabs">
+    <div class="tab active" data-line="hek" id="tabHek"><span class="dot"></span>HEK 293</div>
+    <div class="tab" data-line="fib" id="tabFib"><span class="dot"></span>Keloid Fibroblasts</div>
+  </div>
+ 
+  <div class="grid">
+    <!-- LEFT: controls -->
+    <div class="panel" id="controlPanel">
+      <div class="field">
+        <label for="seedInput">Seeding density (cells)</label>
+        <input type="number" id="seedInput" min="1000" step="1000" value="500000">
+        <input type="range" id="seedSlider" min="50000" max="5000000" step="10000" value="500000">
+        <div class="range-labels"><span>50k</span><span>5M</span></div>
+      </div>
+      <div class="field">
+        <label for="hoursInput">Culture duration (hours)</label>
+        <input type="number" id="hoursInput" min="0" step="1" value="48">
+        <input type="range" id="hoursSlider" min="0" max="72" step="1" value="48">
+        <div class="range-labels"><span>0</span><span id="hoursMax">72</span></div>
+      </div>
+ 
+      <div class="meta-row"><span class="k">Doubling time</span><span class="v" id="metaDoubling">18 h</span></div>
+      <div class="meta-row"><span class="k">Lag phase</span><span class="v" id="metaLag">6 h</span></div>
+      <div class="meta-row"><span class="k">Doublings completed</span><span class="v" id="metaDoublings">–</span></div>
+ 
+      <div class="lag-note" id="lagNote">
+        Growth is modeled as zero during the lag phase, then exponential at a fixed doubling time. This mirrors the original assumption and doesn't account for density-dependent slowdown near confluency.
+      </div>
+    </div>
+ 
+    <!-- RIGHT: readout + chart -->
+    <div>
+      <div class="panel readout">
+        <div class="dial">
+          <svg viewBox="0 0 120 120">
+            <circle class="bg-ring" cx="60" cy="60" r="52"></circle>
+            <circle class="fg-ring" id="fgRing" cx="60" cy="60" r="52" stroke="#1f9d63"></circle>
+          </svg>
+          <div class="dial-center">
+            <div class="n" id="dialDoublings">0.0</div>
+            <div class="u">doublings</div>
+          </div>
+        </div>
+        <div class="readout-text">
+          <div class="big" id="bigResult">500,000<span class="unit">cells</span></div>
+          <div class="caption" id="resultCaption">projected at 48 h from a seed of 500,000 cells</div>
+        </div>
+      </div>
+ 
+      <div class="panel chart-panel">
+        <div class="chart-head">
+          <h2>Projected growth curve</h2>
+          <label class="toggle"><input type="checkbox" id="refToggle" checked> show reference seeding densities</label>
+        </div>
+        <canvas id="growthChart" height="280"></canvas>
+      </div>
+    </div>
+  </div>
+ 
+  <footer>
+    MODEL — HEK 293: 18 h doubling time, 6 h lag phase. Keloid fibroblasts: 50 h doubling time, 24 h lag phase.<br>
+    N(t) = N₀ · 2^((t − lag)/doubling), for t ≥ lag, else N(t) = N₀.
+  </footer>
+</div>
+ 
+<script>
+const LINES = {
+  hek: {
+    label: 'HEK 293',
+    doubling: 18,
+    lag: 6,
+    accent: '#1f9d63',
+    accentDim: '#bfe4d2',
+    defaultSeed: 500000,
+    seedMin: 50000, seedMax: 5000000, seedStep: 10000,
+    maxHours: 72,
+    refSeeds: [300000, 570000, 840000, 1110000, 1380000, 1650000, 1920000, 2190000, 2460000, 2730000, 3000000]
+  },
+  fib: {
+    label: 'Keloid Fibroblasts',
+    doubling: 50,
+    lag: 24,
+    accent: '#3a6ea8',
+    accentDim: '#c4d6e9',
+    defaultSeed: 1000000,
+    seedMin: 100000, seedMax: 10000000, seedStep: 50000,
+    maxHours: 240,
+    refSeeds: [100000, 1090000, 2080000, 3070000, 4060000, 5050000, 6040000, 7030000, 8020000, 9010000, 10000000]
+  }
+};
+ 
+let current = 'hek';
+let state = { hek: { seed: 500000, hours: 48 }, fib: { seed: 1000000, hours: 120 } };
+let chart = null;
+ 
+const $ = id => document.getElementById(id);
+ 
+function growth(lineKey, hours, seed){
+  const L = LINES[lineKey];
+  const active = hours >= L.lag ? hours - L.lag : 0;
+  return seed * Math.pow(2, active / L.doubling);
+}
+ 
+function fmt(n){
+  if(n >= 1e6) return (n/1e6).toFixed(2).replace(/\.00$/,'') + 'M';
+  return Math.round(n).toLocaleString('en-US');
+}
+ 
+function fmtFull(n){
+  return Math.round(n).toLocaleString('en-US');
+}
+ 
+function setAccent(hex){
+  document.documentElement.style.setProperty('--accent', hex);
+}
+ 
+function switchTab(key){
+  current = key;
+  $('tabHek').classList.toggle('active', key === 'hek');
+  $('tabFib').classList.toggle('active', key === 'fib');
+  const L = LINES[key];
+  setAccent(L.accent);
+  $('fgRing').setAttribute('stroke', L.accent);
+ 
+  $('seedInput').value = state[key].seed;
+  $('seedInput').min = L.seedMin;
+  $('seedSlider').min = L.seedMin;
+  $('seedSlider').max = L.seedMax;
+  $('seedSlider').step = L.seedStep;
+  $('seedSlider').value = state[key].seed;
+ 
+  $('hoursInput').value = state[key].hours;
+  $('hoursSlider').max = L.maxHours;
+  $('hoursSlider').value = state[key].hours;
+  $('hoursMax').textContent = L.maxHours;
+ 
+  $('metaDoubling').textContent = L.doubling + ' h';
+  $('metaLag').textContent = L.lag + ' h';
+ 
+  render();
+}
+ 
+function render(){
+  const key = current;
+  const L = LINES[key];
+  const seed = state[key].seed;
+  const hours = state[key].hours;
+  const result = growth(key, hours, seed);
+  const active = hours >= L.lag ? hours - L.lag : 0;
+  const doublings = active / L.doubling;
+ 
+  $('bigResult').innerHTML = fmtFull(result) + '<span class="unit">cells</span>';
+  $('resultCaption').textContent = `projected at ${hours} h from a seed of ${fmtFull(seed)} cells`;
+  $('metaDoublings').textContent = doublings.toFixed(2);
+  $('dialDoublings').textContent = doublings.toFixed(1);
+ 
+  const ringFraction = Math.min(doublings / 6, 1); // ring fills over ~6 doublings
+  const circumference = 2 * Math.PI * 52;
+  $('fgRing').setAttribute('stroke-dasharray', `${circumference * ringFraction} ${circumference}`);
+ 
+  updateChart();
+}
+ 
+function buildDatasets(){
+  const key = current;
+  const L = LINES[key];
+  const steps = 40;
+  const xs = Array.from({length: steps+1}, (_, i) => Math.round(i * L.maxHours / steps));
+ 
+  const datasets = [];
+ 
+  if($('refToggle').checked){
+    L.refSeeds.forEach(seed => {
+      datasets.push({
+        label: `${fmt(seed)} seed`,
+        data: xs.map(h => growth(key, h, seed)),
+        borderColor: L.accentDim,
+        borderWidth: 1,
+        pointRadius: 0,
+        tension: 0.15,
+        order: 2
+      });
+    });
+  }
+ 
+  const seed = state[key].seed;
+  datasets.push({
+    label: `Your input (${fmt(seed)} seed)`,
+    data: xs.map(h => growth(key, h, seed)),
+    borderColor: L.accent,
+    borderWidth: 2.5,
+    pointRadius: 0,
+    tension: 0.15,
+    order: 1
+  });
+ 
+  return { xs, datasets };
+}
+ 
+function updateChart(){
+  const { xs, datasets } = buildDatasets();
+  if(chart){
+    chart.data.labels = xs;
+    chart.data.datasets = datasets;
+    chart.update('none');
+    return;
+  }
+  const ctx = $('growthChart').getContext('2d');
+  chart = new Chart(ctx, {
+    type: 'line',
+    data: { labels: xs, datasets },
+    options: {
+      responsive: true,
+      animation: false,
+      plugins: {
+        legend: { display: false },
+        tooltip: {
+          filter: (item) => item.dataset.order === 1,
+          callbacks: {
+            title: (items) => `t = ${items[0].label} h`,
+            label: (item) => `${fmtFull(item.parsed.y)} cells`
+          }
+        }
+      },
+      scales: {
+        x: {
+          title: { display: true, text: 'Time (hours)', font: { family: 'IBM Plex Mono', size: 11 } },
+          grid: { color: '#e9ede6' },
+          ticks: { font: { family: 'IBM Plex Mono', size: 10 } }
+        },
+        y: {
+          title: { display: true, text: 'Cell count', font: { family: 'IBM Plex Mono', size: 11 } },
+          grid: { color: '#e9ede6' },
+          ticks: {
+            font: { family: 'IBM Plex Mono', size: 10 },
+            callback: (v) => fmt(v)
+          }
+        }
+      }
+    }
+  });
+}
+ 
+// Event wiring
+$('tabHek').addEventListener('click', () => switchTab('hek'));
+$('tabFib').addEventListener('click', () => switchTab('fib'));
+ 
+$('seedInput').addEventListener('input', e => {
+  const v = Math.max(1, Number(e.target.value) || 0);
+  state[current].seed = v;
+  $('seedSlider').value = Math.min(v, LINES[current].seedMax);
+  render();
+});
+$('seedSlider').addEventListener('input', e => {
+  const v = Number(e.target.value);
+  state[current].seed = v;
+  $('seedInput').value = v;
+  render();
+});
+$('hoursInput').addEventListener('input', e => {
+  const v = Math.max(0, Number(e.target.value) || 0);
+  state[current].hours = v;
+  $('hoursSlider').value = Math.min(v, LINES[current].maxHours);
+  render();
+});
+$('hoursSlider').addEventListener('input', e => {
+  const v = Number(e.target.value);
+  state[current].hours = v;
+  $('hoursInput').value = v;
+  render();
+});
+$('refToggle').addEventListener('change', updateChart);
+ 
+// init
+setAccent(LINES.hek.accent);
+switchTab('hek');
+</script>
+ 
+</body>
+</html>
